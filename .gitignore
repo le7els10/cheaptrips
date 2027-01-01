@@ -1,11 +1,10 @@
 node_modules/
 dist/
 coverage/
-.wrangler/
+datos/
 tmp/
 
 # Claves: nunca se suben
 .env
 .env.*
-.dev.vars*
 !.env.example

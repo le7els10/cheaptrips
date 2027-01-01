@@ -8,7 +8,7 @@ const prohibir = (capas, mensaje) => ({
 });
 
 export default tseslint.config(
-  { ignores: ['node_modules', '.wrangler', 'tmp', 'dist'] },
+  { ignores: ['node_modules', 'tmp', 'dist'] },
   ...tseslint.configs.recommended,
   { rules: { 'no-empty': ['error', { allowEmptyCatch: false }], eqeqeq: 'error' } },
   {

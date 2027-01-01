@@ -1,4 +1,4 @@
-import type { D1Database } from '@cloudflare/workers-types';
+import type { DatabaseSync } from 'node:sqlite';
 import type { AlmacenDeItinerarios, AlmacenDeTablas, Guardado } from '../../dominio/puertos.ts';
 import type { Itinerario, Tabla } from '../../dominio/tipos.ts';
 import { esItinerario, esTabla } from '../validar.ts';
@@ -24,60 +24,55 @@ function convertir<T>(fila: Fila, esValido: (valor: unknown) => valor is T): T |
   return null;
 }
 
-/** Usa pocas sentencias: el plan gratis de Cloudflare permite 50 por visita. */
-export class AlmacenD1 implements AlmacenDeTablas, AlmacenDeItinerarios {
-  readonly #db: D1Database;
+export class AlmacenSqlite implements AlmacenDeTablas, AlmacenDeItinerarios {
+  readonly #db: DatabaseSync;
 
-  constructor(db: D1Database) {
+  constructor(db: DatabaseSync) {
     this.#db = db;
   }
 
   async leerTabla(): Promise<Guardado<Tabla> | null> {
-    const fila = await this.#db
+    const fila = this.#db
       .prepare('SELECT clave, contenido, vence_en FROM cache WHERE clave = ?')
-      .bind(CLAVE_TABLA)
-      .first<Fila>();
+      .get(CLAVE_TABLA) as Fila | undefined;
     const valor = fila && convertir(fila, esTabla);
     return valor ? { valor, venceEn: fila.vence_en } : null;
   }
 
   async guardarTabla(tabla: Tabla, venceEn: number): Promise<void> {
-    await this.#guardar(CLAVE_TABLA, tabla, venceEn);
+    this.#guardar(CLAVE_TABLA, tabla, venceEn);
     // La tabla no se borra: es el respaldo cuando la fuente falla.
-    await this.#db
+    this.#db
       .prepare('DELETE FROM cache WHERE clave <> ? AND vence_en < ?')
-      .bind(CLAVE_TABLA, Date.parse(tabla.consultadaEn))
-      .run();
+      .run(CLAVE_TABLA, Date.parse(tabla.consultadaEn));
   }
 
   async leerItinerarios(
     ids: readonly string[],
     ahora: number,
   ): Promise<ReadonlyMap<string, Itinerario>> {
-    const { results } = await this.#db
+    const filas = this.#db
       .prepare(
         `SELECT clave, contenido, vence_en FROM cache
          WHERE vence_en > ? AND clave IN (SELECT value FROM json_each(?))`,
       )
-      .bind(ahora, JSON.stringify(ids.map((id) => PREFIJO + id)))
-      .all<Fila>();
+      .all(ahora, JSON.stringify(ids.map((id) => PREFIJO + id))) as unknown as Fila[];
 
     const vigentes = new Map<string, Itinerario>();
-    for (const fila of results) {
+    for (const fila of filas) {
       const itinerario = convertir(fila, esItinerario);
       if (itinerario) vigentes.set(fila.clave.slice(PREFIJO.length), itinerario);
     }
     return vigentes;
   }
 
-  guardarItinerario(id: string, itinerario: Itinerario, venceEn: number): Promise<void> {
-    return this.#guardar(PREFIJO + id, itinerario, venceEn);
+  async guardarItinerario(id: string, itinerario: Itinerario, venceEn: number): Promise<void> {
+    this.#guardar(PREFIJO + id, itinerario, venceEn);
   }
 
-  async #guardar(clave: string, valor: Tabla | Itinerario, venceEn: number): Promise<void> {
-    await this.#db
+  #guardar(clave: string, valor: Tabla | Itinerario, venceEn: number): void {
+    this.#db
       .prepare('INSERT OR REPLACE INTO cache (clave, contenido, vence_en) VALUES (?, ?, ?)')
-      .bind(clave, JSON.stringify(valor), venceEn)
-      .run();
+      .run(clave, JSON.stringify(valor), venceEn);
   }
 }

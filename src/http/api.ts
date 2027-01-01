@@ -1,6 +1,5 @@
 import type { Resultado } from '../aplicacion/consultar-con-cache.ts';
 import type { Tabla } from '../dominio/tipos.ts';
-import { claveDeVisitante } from './limitador.ts';
 import type { Limitador } from './limitador.ts';
 
 export interface Servicios {
@@ -40,15 +39,19 @@ function responderTabla(resultado: Resultado<Tabla>, ejemplo: boolean): Response
   }
 }
 
-export async function atender(peticion: Request, servicios: Servicios): Promise<Response> {
+export async function atender(
+  peticion: Request,
+  visitante: string,
+  servicios: Servicios,
+): Promise<Response> {
   const { pathname } = new URL(peticion.url);
   if (pathname !== RUTA_TABLA) return fallar('ruta-desconocida', 404);
   if (peticion.method !== 'GET') return fallar('metodo-no-permitido', 405, { Allow: 'GET' });
 
   try {
-    const key = claveDeVisitante(peticion.headers.get('CF-Connecting-IP'));
-    const { success } = await servicios.limitador.limit({ key });
-    if (!success) return fallar('demasiadas-peticiones', 429, { 'Retry-After': '60' });
+    if (!servicios.limitador.permitir(visitante)) {
+      return fallar('demasiadas-peticiones', 429, { 'Retry-After': '60' });
+    }
 
     return responderTabla(await servicios.obtenerTabla(), servicios.esEjemplo);
   } catch (error) {

@@ -22,7 +22,7 @@ Antes de subir un cambio ejecuta `npm run revisar`, que hace lo mismo que la CI.
 ```text
 src/dominio/         reglas, tipos e interfaces
 src/aplicacion/      casos de uso
-src/infraestructura/ SerpApi, D1 y datos de ejemplo
+src/infraestructura/ SerpApi, SQLite y datos de ejemplo
 src/http/            rutas y respuestas
 public/              página
 tests/               pruebas unitarias
@@ -107,11 +107,12 @@ feat(api)!: cambiar el formato de las fechas
 ## Protección contra abuso
 
 - Toda ruta nueva de la API pasa por el límite de peticiones.
-- Valida método, ruta y parámetros antes de tocar D1 o SerpApi.
+- Valida método, ruta y parámetros antes de tocar la base de datos o SerpApi.
 - Ninguna ruta acepta búsquedas libres: el visitante no decide qué se consulta.
 - Registra el consumo antes de consultar a SerpApi. Si el contador falla, no consultes.
 - No guardes ni registres la IP de los visitantes.
-- Sirve la página como archivos estáticos, sin pasar por el Worker.
+- Los archivos de la página se cargan al arrancar. La ruta de una petición nunca llega al disco.
+- No añadas dependencias de producción sin hablarlo antes: hoy no hay ninguna.
 
 ## Pruebas unitarias
 

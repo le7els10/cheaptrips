@@ -65,25 +65,26 @@ Ninguna medida garantiza que la página no caiga. El objetivo es que un ataque n
 
 | Capa | Medida |
 |---|---|
-| Red | Protección DDoS de Cloudflare, incluida en el plan gratis |
-| Página | HTML, CSS y JavaScript se sirven como archivos estáticos, sin ejecutar el Worker |
-| API | Límite por IP y minuto: 60 peticiones. Al pasarlo, responde `429` con `Retry-After` |
-| Entrada | Solo `GET` y rutas conocidas; lo demás se rechaza antes de tocar D1 o SerpApi |
+| Red | Railway mitiga los ataques de capa 4 e inferiores. Para los de capa 7 ofrece un modo de protección que se activa a mano |
+| Página | HTML, CSS y JavaScript se cargan en memoria al arrancar y no tocan la base de datos |
+| API | Límite por IP y minuto: 60 peticiones a la API y 300 en total. Al pasarlo, responde `429` con `Retry-After` |
+| Entrada | Solo `GET` y rutas conocidas; lo demás se rechaza antes de tocar la base de datos o SerpApi |
 | Clave | Caché, bloqueo y límites diarios y mensuales separados |
 | Fallos | Si no se puede leer o actualizar el consumo, no se consulta a SerpApi |
 | Emergencia | `CONSULTAS_ACTIVAS=false` detiene las consultas y deja visible la última tabla |
-| Costo | La cuenta se queda en el plan gratis de Cloudflare |
+| Servidor | Máximo de 500 conexiones, tiempos límite y memoria acotada en el contador de visitantes |
+| Costo | Un ataque puede gastar saldo de Railway. Se acota con el límite de uso de la cuenta, que afecta a todos sus proyectos |
 
 Límites conocidos:
 
-- El límite por IP es aproximado y se cuenta en cada centro de datos de Cloudflare. Por eso no protege el presupuesto: de eso se encargan los contadores de D1.
+- El límite por IP se cuenta en memoria y se reinicia con cada despliegue. Por eso no protege el presupuesto: de eso se encargan los contadores de la base de datos.
 - Varias personas pueden compartir una IP, sobre todo en redes móviles. Los topes son holgados para no bloquearlas.
-- El plan gratis admite 100.000 peticiones al Worker por día. Si un ataque las agota, la API deja de responder hasta las 00:00 UTC.
+- Un ataque desde muchas IP puede saturar el servidor, que es uno solo.
 - La IP se usa solo para contar peticiones; la aplicación no la guarda ni la registra.
 
 ## Modelo de datos
 
-Una base D1 de Cloudflare con tres tablas:
+Una base SQLite, en un volumen de Railway, con tres tablas:
 
 - `cache`: `clave`, `contenido` (JSON), `vence_en`.
 - `consumo`: `periodo` (mes o día), `tipo` (`tabla` o `itinerario`), `consultas`.
@@ -108,7 +109,8 @@ No se guardan datos de los visitantes.
 
 ## Tecnología
 
-- Cloudflare Workers, que sirve la página y la API, y D1 para la caché, el consumo y los bloqueos.
+- Un servidor de Node sin dependencias de producción, que sirve la página y la API. SQLite, incluido en Node, guarda la caché, el consumo y los bloqueos.
+- Railway para el alojamiento, con un contenedor, un volumen y una sola réplica.
 - TypeScript, con HTML y CSS sin framework.
 - Vitest para las pruebas unitarias, las únicas automáticas del proyecto, y GitHub Actions para la CI.
 
@@ -116,7 +118,7 @@ No se guardan datos de los visitantes.
 
 El detalle y los ejemplos están en `CONTRIBUTING.md`. Lo que afecta al diseño:
 
-- **SOLID:** las reglas de negocio no conocen ni a SerpApi ni a Cloudflare. Dependen de interfaces pequeñas, en `src/dominio/puertos.ts`: fuente, almacén, bloqueo y consumo. Cambiar de proveedor exige un adaptador nuevo, sin tocar las reglas.
+- **SOLID:** las reglas de negocio no conocen ni a SerpApi ni a la base de datos. Dependen de interfaces pequeñas, en `src/dominio/puertos.ts`: fuente, almacén, bloqueo y consumo. Cambiar de proveedor exige un adaptador nuevo, sin tocar las reglas.
 - **Código defensivo:** todo dato externo se valida al entrar. Una oferta inválida se descarta y se registra; no tumba la tabla.
 - **BEM:** clases `bloque__elemento--modificador`.
 - **Conventional Commits:** en los commits y en el título de los PR.
@@ -126,7 +128,7 @@ Carpetas:
 ```text
 src/dominio/         reglas, tipos e interfaces; sin red ni base de datos
 src/aplicacion/      casos de uso: obtener la tabla, confirmar itinerarios
-src/infraestructura/ SerpApi, D1 y datos de ejemplo
+src/infraestructura/ SerpApi, SQLite y datos de ejemplo
 src/http/            rutas y respuestas
 public/              HTML, CSS y JavaScript de la página
 tests/               pruebas unitarias
@@ -136,9 +138,9 @@ La CI revisa tipos, lint, límites entre carpetas, nombres BEM, formato de los c
 
 ## Pruebas
 
-Cada desarrollo incluye sus pruebas unitarias en el mismo PR. No habrá pruebas automáticas de integración ni de extremo a extremo. Las unitarias usan dobles en memoria, sin red, D1 ni SerpApi.
+Cada desarrollo incluye sus pruebas unitarias en el mismo PR. No habrá pruebas automáticas de integración ni de extremo a extremo. Las unitarias usan dobles y SQLite en memoria, sin red ni SerpApi.
 
-Lo que una prueba unitaria no puede demostrar se comprueba a mano antes de publicar: el bloqueo real de D1, el límite por IP y la página en el celular.
+Lo que una prueba unitaria no puede demostrar se comprueba a mano antes de publicar: el volumen de Railway, el límite por IP y la página en el celular.
 
 ## Plan
 
@@ -178,7 +180,7 @@ Bases de código:
 
 Protección contra abuso:
 
-- [ ] Pasado el límite por IP, la API responde `429` sin tocar D1 ni SerpApi.
+- [ ] Pasado el límite por IP, la API responde `429` sin tocar la base de datos ni SerpApi.
 - [ ] Agotar el presupuesto de itinerarios no impide actualizar la tabla.
 - [ ] Si falla el contador de consumo, no sale ninguna consulta a SerpApi.
 - [ ] Con `CONSULTAS_ACTIVAS=false` no sale ninguna consulta y se ve la última tabla.
@@ -209,12 +211,12 @@ Ida y vuelta, en USD:
 | Regreso precargado | Decisión del usuario. Se paga con caché de la tabla de 12 horas e itinerarios guardados 14 días |
 | Misma aerolínea de ida y regreso | Decisión del usuario. Se comprueba vuelo por vuelo con el número de vuelo |
 | Enlaces a la aerolínea | Decisión del usuario. No están documentados y pueden cambiar; están en `src/infraestructura/enlaces.ts` |
-| D1 para todo el almacenamiento | Permite contar y bloquear sin duplicados; KV puede tardar en reflejar los cambios |
+| SQLite para todo el almacenamiento | Permite contar y bloquear sin duplicados y no necesita otro servicio |
 | Datos de ejemplo inventados | Permiten colaborar sin clave y evitan publicar respuestas de SerpApi |
 | SOLID con pocas interfaces | Solo se abstrae lo que puede cambiar: fuente, almacenamiento, bloqueo y consumo |
 | Revisiones automáticas | Las normas se cumplen sin depender de que alguien las recuerde |
 | Solo pruebas unitarias | Decisión del usuario: rápidas y fáciles de mantener. Lo que no cubren se revisa a mano |
-| Plan gratis de Cloudflare | Ante un ataque es preferible una caída temporal a un cobro |
+| Railway en lugar de Cloudflare | Decisión del usuario. Cambió el servidor y la base de datos; las reglas y la página quedaron igual |
 | Licencia MIT | Simple y conocida para colaborar |
 
 ## Riesgos abiertos

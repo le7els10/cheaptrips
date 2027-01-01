@@ -27,10 +27,12 @@ Git ignora `.env`. No compartas la clave ni la pegues en un issue.
 
 ## Variables
 
-| Variable | Dónde | Uso |
+| Variable | Valor inicial | Uso |
 |---|---|---|
-| `SERPAPI_API_KEY` | `.env` en local, secreto en Cloudflare | Clave de SerpApi. Si falta, se usan datos de ejemplo |
-| `CONSULTAS_ACTIVAS` | `wrangler.jsonc` | `"true"` permite consultar. Cualquier otro valor detiene el gasto y deja la última tabla |
+| `SERPAPI_API_KEY` | vacío | Clave de SerpApi. Si falta, se usan datos de ejemplo |
+| `CONSULTAS_ACTIVAS` | `true` | Cualquier otro valor detiene el gasto y deja la última tabla |
+| `BASE_DE_DATOS` | `datos/cheaptrips.db` | Archivo SQLite con la caché y el consumo |
+| `HOST`, `PORT` | `localhost`, `8787` | Dirección del servidor |
 
 ## Comandos
 
@@ -41,7 +43,7 @@ Git ignora `.env`. No compartas la clave ni la pegues en un issue.
 | `npm run revisar` | Formato, lint, tipos y pruebas, igual que la CI |
 | `npm run formato:corregir` | Corrige el formato |
 | `npm run probar-fuente` | Gasta **una** consulta real y compara la cobertura con precios de referencia |
-| `npm run desplegar` | Actualiza la base de datos y publica en Cloudflare |
+| `npm start` | Inicia el servidor como en producción |
 
 ## Límites
 
@@ -51,14 +53,16 @@ Git ignora `.env`. No compartas la clave ni la pegues en un issue.
 - **Cobertura:** la fuente no incluye todos los destinos. En la prueba del 1 de enero de 2027 aparecieron 8 de 10 ciudades de referencia; faltaron Orlando y Quito.
 - **Precios:** son orientativos, de tarifa básica y sin equipaje. Confírmalos antes de comprar.
 
-## Publicar en Cloudflare
+## Publicar en Railway
 
-Solo lo necesita quien administra la página. Basta el plan gratis.
+Solo lo necesita quien administra la página. El `Dockerfile` ya trae la configuración.
 
-1. Inicia sesión: `npx wrangler login`.
-2. Crea la base de datos: `npx wrangler d1 create cheaptrips`. Añade el `database_id` que muestra a `d1_databases` en `wrangler.jsonc`.
-3. Publica: `npm run desplegar`. Hasta el paso siguiente se verán datos de ejemplo.
-4. Guarda la clave: `npx wrangler secret put SERPAPI_API_KEY`. El comando la pide sin mostrarla.
+1. Crea un proyecto en [Railway](https://railway.com/) con un servicio a partir de este repositorio.
+2. Añade al servicio un volumen montado en `/datos`. Sin él, cada despliegue borra la caché y la cuenta de consultas.
+3. Genera un dominio público en la configuración de red del servicio.
+4. Guarda `SERPAPI_API_KEY` en las variables del servicio. Hasta entonces se ven datos de ejemplo.
+
+Usa una sola réplica: el límite de peticiones se cuenta en memoria y el volumen no admite más. El uso se descuenta del saldo de tu plan.
 
 ## Contribuir
 
