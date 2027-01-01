@@ -92,14 +92,14 @@ describe('obtenerTabla', () => {
 
   it('si falla el contador de consumo no consulta', async () => {
     const deps = preparar();
-    deps.consumo.reservar.mockRejectedValue(new Error('D1 no responde'));
+    deps.consumo.reservar.mockRejectedValue(new Error('la base no responde'));
     expect(await obtenerTabla(deps)).toEqual({ estado: 'no-disponible' });
     expect(deps.fuente.buscarOfertas).not.toHaveBeenCalled();
   });
 
   it('no pierde el resultado si falla al liberar el bloqueo', async () => {
     const deps = preparar();
-    vi.spyOn(deps.bloqueo, 'liberar').mockRejectedValue(new Error('D1 no responde'));
+    vi.spyOn(deps.bloqueo, 'liberar').mockRejectedValue(new Error('la base no responde'));
     expect(await obtenerTabla(deps)).toMatchObject({ estado: 'vigente' });
   });
 });

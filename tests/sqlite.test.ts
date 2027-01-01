@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AlmacenD1 } from '../src/infraestructura/d1/almacen.ts';
-import { BloqueoD1 } from '../src/infraestructura/d1/bloqueo.ts';
-import { ConsumoD1 } from '../src/infraestructura/d1/consumo.ts';
-import { crearD1 } from './d1-en-memoria.ts';
+import { AlmacenSqlite } from '../src/infraestructura/sqlite/almacen.ts';
+import { abrirBase } from '../src/infraestructura/sqlite/base.ts';
+import { BloqueoSqlite } from '../src/infraestructura/sqlite/bloqueo.ts';
+import { ConsumoSqlite } from '../src/infraestructura/sqlite/consumo.ts';
 import { crearOferta, HOY, ITINERARIO } from './ofertas.ts';
 
-describe('ConsumoD1', () => {
+describe('ConsumoSqlite', () => {
   it('permite 24 consultas de itinerarios al día y cuenta aparte la tabla', async () => {
-    const consumo = new ConsumoD1(crearD1().db);
+    const consumo = new ConsumoSqlite(abrirBase(':memory:'));
     for (let i = 0; i < 12; i += 1) expect(await consumo.reservar('itinerario', 2, HOY)).toBe(true);
     expect(await consumo.reservar('itinerario', 2, HOY)).toBe(false);
     expect(await consumo.reservar('tabla', 1, HOY)).toBe(true);
@@ -15,7 +15,7 @@ describe('ConsumoD1', () => {
   });
 
   it('respeta el límite mensual y empieza de cero el mes siguiente', async () => {
-    const consumo = new ConsumoD1(crearD1().db);
+    const consumo = new ConsumoSqlite(abrirBase(':memory:'));
     let aceptadas = 0;
     for (let dia = 1; dia <= 31; dia += 1) {
       for (let i = 0; i < 4; i += 1) {
@@ -28,9 +28,9 @@ describe('ConsumoD1', () => {
   });
 });
 
-describe('BloqueoD1', () => {
+describe('BloqueoSqlite', () => {
   it('lo entrega a una sola visita hasta que vence', async () => {
-    const bloqueo = new BloqueoD1(crearD1().db);
+    const bloqueo = new BloqueoSqlite(abrirBase(':memory:'));
     expect(await bloqueo.tomar('tabla', 0, 60)).toBe(true);
     expect(await bloqueo.tomar('tabla', 59, 119)).toBe(false);
     expect(await bloqueo.tomar('tabla', 60, 120)).toBe(true);
@@ -40,18 +40,18 @@ describe('BloqueoD1', () => {
   });
 });
 
-describe('AlmacenD1', () => {
+describe('AlmacenSqlite', () => {
   const tabla = { consultadaEn: '2027-01-01T15:00:00.000Z', ofertas: [crearOferta()] };
 
   it('guarda y recupera la tabla', async () => {
-    const almacen = new AlmacenD1(crearD1().db);
+    const almacen = new AlmacenSqlite(abrirBase(':memory:'));
     expect(await almacen.leerTabla()).toBeNull();
     await almacen.guardarTabla(tabla, 10);
     expect(await almacen.leerTabla()).toEqual({ valor: tabla, venceEn: 10 });
   });
 
   it('lee juntos los itinerarios vigentes que se piden', async () => {
-    const almacen = new AlmacenD1(crearD1().db);
+    const almacen = new AlmacenSqlite(abrirBase(':memory:'));
     await almacen.guardarItinerario('a', ITINERARIO, 20);
     await almacen.guardarItinerario('b', { disponible: false }, 20);
     await almacen.guardarItinerario('vencido', ITINERARIO, 10);
@@ -64,13 +64,13 @@ describe('AlmacenD1', () => {
   });
 
   it('al guardar la tabla borra itinerarios vencidos, pero nunca la tabla', async () => {
-    const { db, sqlite } = crearD1();
-    const almacen = new AlmacenD1(db);
+    const db = abrirBase(':memory:');
+    const almacen = new AlmacenSqlite(db);
     const consultada = Date.parse(tabla.consultadaEn);
     await almacen.guardarItinerario('vencido', ITINERARIO, consultada - 1);
     await almacen.guardarItinerario('vigente', ITINERARIO, consultada + 1);
     await almacen.guardarTabla(tabla, 10);
-    const claves = sqlite.prepare('SELECT clave FROM cache ORDER BY clave').all();
+    const claves = db.prepare('SELECT clave FROM cache ORDER BY clave').all();
     expect(claves.map(({ clave }) => clave)).toEqual(['itinerario:vigente', 'tabla']);
   });
 
@@ -78,9 +78,9 @@ describe('AlmacenD1', () => {
     'ignora contenido dañado: %s',
     async (contenido) => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const { db, sqlite } = crearD1();
-      sqlite.prepare('INSERT INTO cache VALUES (?, ?, ?)').run('tabla', contenido, 10);
-      expect(await new AlmacenD1(db).leerTabla()).toBeNull();
+      const db = abrirBase(':memory:');
+      db.prepare('INSERT INTO cache VALUES (?, ?, ?)').run('tabla', contenido, 10);
+      expect(await new AlmacenSqlite(db).leerTabla()).toBeNull();
     },
   );
 });

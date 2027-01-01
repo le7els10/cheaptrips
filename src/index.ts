@@ -1,63 +1,72 @@
-import type { D1Database, ExecutionContext } from '@cloudflare/workers-types';
+import { fileURLToPath } from 'node:url';
 import { obtenerTabla } from './aplicacion/obtener-tabla.ts';
-import { atender } from './http/api.ts';
-import type { Servicios } from './http/api.ts';
-import type { Limitador } from './http/limitador.ts';
+import type { DependenciasDeTabla } from './aplicacion/obtener-tabla.ts';
+import { leerConfiguracion } from './configuracion.ts';
+import type { Configuracion } from './configuracion.ts';
+import { crearEstaticos } from './http/estaticos.ts';
+import { LimitadorPorMinuto } from './http/limitador.ts';
+import { crearServidor } from './http/servidor.ts';
 import { CONSUMO_CERRADO, CONSUMO_LIBRE } from './infraestructura/consumo-fijo.ts';
-import { AlmacenD1 } from './infraestructura/d1/almacen.ts';
-import { BloqueoD1 } from './infraestructura/d1/bloqueo.ts';
-import { ConsumoD1 } from './infraestructura/d1/consumo.ts';
 import { FuenteDeEjemplo } from './infraestructura/ejemplo/fuente.ts';
 import { AlmacenEnMemoria, BloqueoEnMemoria } from './infraestructura/memoria/almacen.ts';
 import { FuenteSerpApi } from './infraestructura/serpapi/cliente.ts';
+import { AlmacenSqlite } from './infraestructura/sqlite/almacen.ts';
+import { abrirBase } from './infraestructura/sqlite/base.ts';
+import { BloqueoSqlite } from './infraestructura/sqlite/bloqueo.ts';
+import { ConsumoSqlite } from './infraestructura/sqlite/consumo.ts';
 
-interface Entorno {
-  readonly DB: D1Database;
-  readonly LIMITE_API: Limitador;
-  readonly CONSULTAS_ACTIVAS?: string;
-  readonly SERPAPI_API_KEY?: string;
-}
-
-const reloj = () => Date.now();
-
-const fuenteDeEjemplo = new FuenteDeEjemplo();
-const EJEMPLO = {
-  fuente: fuenteDeEjemplo,
-  fuenteDeItinerarios: fuenteDeEjemplo,
-  almacen: new AlmacenEnMemoria(),
-  bloqueo: new BloqueoEnMemoria(),
-  consumo: CONSUMO_LIBRE,
-  reloj,
-};
+const PETICIONES_POR_MINUTO = { total: 300, api: 60 };
 
 /** Único lugar donde se eligen las piezas concretas. */
-function conectar(entorno: Entorno): Servicios {
-  const clave = entorno.SERPAPI_API_KEY?.trim();
-  const serpApi = clave ? new FuenteSerpApi(clave) : null;
-  const piezas = serpApi
-    ? {
-        fuente: serpApi,
-        fuenteDeItinerarios: serpApi,
-        almacen: new AlmacenD1(entorno.DB),
-        bloqueo: new BloqueoD1(entorno.DB),
-        // Solo "true" permite gastar consultas: un valor mal escrito las detiene.
-        consumo: entorno.CONSULTAS_ACTIVAS === 'true' ? new ConsumoD1(entorno.DB) : CONSUMO_CERRADO,
-        reloj,
-      }
-    : EJEMPLO;
-
+function conectar({
+  claveSerpApi,
+  consultasActivas,
+  rutaDeBase,
+}: Configuracion): DependenciasDeTabla {
+  const reloj = Date.now;
+  if (claveSerpApi === null) {
+    const ejemplo = new FuenteDeEjemplo();
+    return {
+      fuente: ejemplo,
+      fuenteDeItinerarios: ejemplo,
+      almacen: new AlmacenEnMemoria(),
+      bloqueo: new BloqueoEnMemoria(),
+      consumo: CONSUMO_LIBRE,
+      reloj,
+    };
+  }
+  const serpApi = new FuenteSerpApi(claveSerpApi);
+  const db = abrirBase(rutaDeBase);
   return {
-    esEjemplo: serpApi === null,
-    limitador: entorno.LIMITE_API,
-    obtenerTabla: () => obtenerTabla(piezas),
+    fuente: serpApi,
+    fuenteDeItinerarios: serpApi,
+    almacen: new AlmacenSqlite(db),
+    bloqueo: new BloqueoSqlite(db),
+    consumo: consultasActivas ? new ConsumoSqlite(db) : CONSUMO_CERRADO,
+    reloj,
   };
 }
 
-export default {
-  fetch(peticion: Request, entorno: Entorno, contexto: ExecutionContext): Promise<Response> {
-    const respuesta = atender(peticion, conectar(entorno));
-    // Si el visitante cierra la página, la consulta ya pagada termina y se guarda.
-    contexto.waitUntil(respuesta);
-    return respuesta;
+const configuracion = leerConfiguracion(process.env);
+const esEjemplo = configuracion.claveSerpApi === null;
+const dependencias = conectar(configuracion);
+
+const servidor = crearServidor({
+  servicios: {
+    esEjemplo,
+    limitador: new LimitadorPorMinuto(PETICIONES_POR_MINUTO.api),
+    obtenerTabla: () => obtenerTabla(dependencias),
   },
-};
+  estaticos: crearEstaticos(fileURLToPath(new URL('../public', import.meta.url))),
+  limitador: new LimitadorPorMinuto(PETICIONES_POR_MINUTO.total),
+});
+
+servidor.listen(configuracion.puerto, configuracion.host, () => {
+  const datos = esEjemplo ? 'datos de ejemplo' : 'precios reales';
+  console.log(`Página lista en http://localhost:${configuracion.puerto} con ${datos}.`);
+});
+
+// Al desplegar una versión nueva, termina las respuestas en curso antes de salir.
+process.once('SIGTERM', () => {
+  servidor.close(() => process.exit(0));
+});
