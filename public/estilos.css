@@ -1,0 +1,278 @@
+:root {
+  --color-fondo: #fff;
+  --color-texto: #171717;
+  --color-secundario: #525252;
+  --color-borde: #e5e5e5;
+  --color-control: #737373;
+  --color-acento: #8a5206;
+  --color-aviso: #faf5eb;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fondo: #141414;
+    --color-texto: #f5f5f5;
+    --color-secundario: #b3b3b3;
+    --color-borde: #333;
+    --color-control: #8c8c8c;
+    --color-acento: #e5b567;
+    --color-aviso: #262016;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-texto);
+  outline-offset: 3px;
+}
+
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pagina {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+
+.cabecera {
+  margin-bottom: 2rem;
+}
+
+.cabecera__titulo {
+  margin: 0;
+  font-size: clamp(1.625rem, 5vw, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.cabecera__resumen {
+  max-width: 34rem;
+  margin: 0.75rem 0 0;
+  color: var(--color-secundario);
+}
+
+.enlace {
+  color: var(--color-acento);
+}
+
+.aviso {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.375rem;
+  background: var(--color-aviso);
+  font-size: 0.9375rem;
+}
+
+.resultados {
+  min-height: 24rem;
+}
+
+.resultados__estado {
+  margin: 0 0 1rem;
+  color: var(--color-secundario);
+  font-size: 0.9375rem;
+}
+
+.boton {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--color-control);
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 200ms ease;
+}
+
+.boton:hover {
+  border-color: var(--color-texto);
+}
+
+/* En el celular cada oferta es una ficha; los roles ARIA conservan la tabla. */
+.tabla,
+.tabla__cuerpo {
+  display: block;
+  width: 100%;
+}
+
+.tabla__cabecera {
+  display: none;
+}
+
+.oferta {
+  display: grid;
+  grid-template-columns: 1.75rem 1fr auto;
+  gap: 0.25rem 0;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--color-borde);
+}
+
+.oferta__puesto {
+  padding: 0;
+  color: var(--color-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+.oferta__destino {
+  padding: 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.oferta__ciudad {
+  font-weight: 600;
+}
+
+.oferta__pais {
+  display: block;
+  color: var(--color-secundario);
+  font-size: 0.875rem;
+}
+
+.oferta__precio {
+  padding: 0;
+  text-align: right;
+}
+
+.oferta__enlace {
+  display: inline-block;
+  padding: 0.625rem 0 0.625rem 1rem;
+  margin: -0.625rem 0;
+  color: var(--color-acento);
+  font-size: 1.125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+}
+
+.oferta__aerolinea,
+.oferta__fechas,
+.oferta__trayectos {
+  grid-column: 2 / -1;
+  padding: 0;
+  font-size: 0.9375rem;
+}
+
+.oferta__aerolinea {
+  margin-top: 0.5rem;
+}
+
+.oferta__trayecto {
+  display: block;
+}
+
+.notas {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-borde);
+  color: var(--color-secundario);
+  font-size: 0.875rem;
+}
+
+.notas__titulo {
+  margin: 0 0 0.5rem;
+  color: var(--color-texto);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.notas__lista {
+  max-width: 42rem;
+  margin: 0;
+  padding-left: 1.125rem;
+}
+
+.notas__punto {
+  margin-bottom: 0.25rem;
+}
+
+@media (width >= 60rem) {
+  .pagina {
+    padding-top: 4rem;
+  }
+
+  .tabla {
+    display: table;
+    border-collapse: collapse;
+  }
+
+  .tabla__cabecera {
+    display: table-header-group;
+  }
+
+  .tabla__cuerpo {
+    display: table-row-group;
+  }
+
+  .tabla__titulo {
+    padding: 0 1rem 0.625rem 0;
+    color: var(--color-secundario);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .oferta {
+    display: table-row;
+  }
+
+  .oferta__puesto,
+  .oferta__destino,
+  .oferta__precio,
+  .oferta__aerolinea,
+  .oferta__fechas,
+  .oferta__trayectos {
+    padding: 1rem 1rem 1rem 0;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .oferta__enlace {
+    padding-left: 0;
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boton {
+    transition: none;
+  }
+}

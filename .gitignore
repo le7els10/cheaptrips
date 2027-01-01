@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.wrangler/
+tmp/
+
+# Claves: nunca se suben
+.env
+.env.*
+.dev.vars*
+!.env.example

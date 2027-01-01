@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="Los vuelos internacionales más baratos desde Barranquilla, ida y vuelta por menos de 600 USD."
+    />
+    <title>Vuelos baratos desde Barranquilla</title>
+    <link rel="icon" href="/icono.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/estilos.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main class="pagina">
+      <header class="cabecera">
+        <h1 class="cabecera__titulo">Vuelos baratos desde Barranquilla</h1>
+        <p class="cabecera__resumen">
+          Destinos internacionales por menos de 600&nbsp;USD, ida y vuelta, con estadías de 4 a 10
+          días.
+        </p>
+      </header>
+
+      <p class="aviso" data-ejemplo hidden>
+        Estás viendo datos de ejemplo. Los precios y las aerolíneas son inventados.
+      </p>
+      <p class="aviso" data-desactualizada hidden>
+        No pudimos actualizar los precios. Esta es la última tabla guardada.
+      </p>
+
+      <section class="resultados" aria-labelledby="titulo-ofertas" aria-busy="true" data-resultados>
+        <h2 class="oculto" id="titulo-ofertas">Ofertas</h2>
+        <p class="resultados__estado" role="status" data-estado>
+          Buscando vuelos… Puede tardar hasta un minuto.
+        </p>
+        <button class="boton" type="button" data-reintentar hidden>Reintentar</button>
+        <noscript>
+          <p class="resultados__estado">Activa JavaScript para ver los vuelos.</p>
+        </noscript>
+
+        <table class="tabla" role="table" aria-labelledby="titulo-ofertas" data-tabla hidden>
+          <thead class="tabla__cabecera" role="rowgroup">
+            <tr class="tabla__titulos" role="row">
+              <th class="tabla__titulo" role="columnheader" scope="col">#</th>
+              <th class="tabla__titulo" role="columnheader" scope="col">Destino</th>
+              <th class="tabla__titulo" role="columnheader" scope="col">Precio</th>
+              <th class="tabla__titulo" role="columnheader" scope="col">Aerolínea</th>
+              <th class="tabla__titulo" role="columnheader" scope="col">Fechas</th>
+              <th class="tabla__titulo" role="columnheader" scope="col">Escalas y horas</th>
+            </tr>
+          </thead>
+          <tbody class="tabla__cuerpo" role="rowgroup" data-ofertas></tbody>
+        </table>
+      </section>
+
+      <footer class="notas">
+        <h2 class="notas__titulo">Antes de comprar</h2>
+        <ul class="notas__lista">
+          <li class="notas__punto">
+            Los precios son orientativos y cambian rápido. Confírmalos en la aerolínea.
+          </li>
+          <li class="notas__punto">
+            Es la tarifa básica para un adulto. El equipaje se paga aparte.
+          </li>
+          <li class="notas__punto">Las horas incluyen las esperas entre vuelos.</li>
+          <li class="notas__punto">Cada viaje usa la misma aerolínea en la ida y en el regreso.</li>
+          <li class="notas__punto">
+            El precio abre la búsqueda en la web de la aerolínea, que puede mostrarlo en otra
+            moneda.
+          </li>
+          <li class="notas__punto">Puede haber destinos baratos que nuestra fuente no incluya.</li>
+        </ul>
+      </footer>
+    </main>
+
+    <template data-plantilla>
+      <tr class="oferta" role="row">
+        <td class="oferta__puesto" role="cell" data-campo="puesto"></td>
+        <th class="oferta__destino" role="rowheader" scope="row">
+          <span class="oferta__ciudad" data-campo="ciudad"></span>
+          <span class="oferta__pais" data-campo="pais"></span>
+        </th>
+        <td class="oferta__precio" role="cell">
+          <a
+            class="oferta__enlace"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-campo="enlace"
+          ></a>
+        </td>
+        <td class="oferta__aerolinea" role="cell" data-campo="aerolinea"></td>
+        <td class="oferta__fechas" role="cell" data-campo="fechas"></td>
+        <td class="oferta__trayectos" role="cell">
+          <span class="oferta__trayecto" data-campo="ida"></span>
+          <span class="oferta__trayecto" data-campo="vuelta"></span>
+        </td>
+      </tr>
+    </template>
+  </body>
+</html>
